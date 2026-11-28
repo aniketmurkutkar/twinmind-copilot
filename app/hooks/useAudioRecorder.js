@@ -1,10 +1,12 @@
 import { useState, useRef, useCallback } from 'react';
+import { MIC_ERROR_MESSAGES, isRecordingSupported, micErrorMessage } from '../lib/micErrors';
 
 /**
  * MediaRecorder with 30s timeslice. Exposes flushChunk() to request an early blob
  * (manual refresh → transcribe → suggestions).
+ * Microphone failures are reported through onError(message) instead of alert().
  */
-export function useAudioRecorder(onChunkReady) {
+export function useAudioRecorder(onChunkReady, onError) {
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -12,6 +14,14 @@ export function useAudioRecorder(onChunkReady) {
   const manualFlushPendingRef = useRef(false);
 
   const startRecording = useCallback(async () => {
+    if (
+      typeof navigator === 'undefined' ||
+      !isRecordingSupported(navigator, typeof MediaRecorder === 'undefined' ? undefined : MediaRecorder)
+    ) {
+      onError?.(MIC_ERROR_MESSAGES.unsupported);
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -62,9 +72,11 @@ export function useAudioRecorder(onChunkReady) {
       setIsRecording(true);
     } catch (error) {
       console.error('Failed to start microphone:', error);
-      alert('Please allow microphone permissions to use the copilot.');
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      onError?.(micErrorMessage(error));
     }
-  }, [onChunkReady]);
+  }, [onChunkReady, onError]);
 
   const flushChunk = useCallback(() => {
     const mr = mediaRecorderRef.current;

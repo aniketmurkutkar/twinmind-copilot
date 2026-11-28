@@ -128,7 +128,10 @@ export default function TwinMindDashboard() {
     [apiKey, fetchSuggestions]
   );
 
-  const { isRecording, startRecording, stopRecording, flushChunk } = useAudioRecorder(handleChunkReady);
+  const { isRecording, startRecording, stopRecording, flushChunk } = useAudioRecorder(
+    handleChunkReady,
+    setErrorBanner
+  );
 
   const streamChatResponse = useCallback(
     async (systemPrompt, messagesForApi) => {
