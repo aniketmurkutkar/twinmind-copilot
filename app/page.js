@@ -5,6 +5,12 @@ import { useAudioRecorder } from './hooks/useAudioRecorder';
 import { SettingsModal } from './components/SettingsModal';
 import { loadSettings } from './lib/settingsStorage';
 import { sliceTranscriptByWords, applyTemplate } from './lib/defaultSettings';
+import {
+  AUDIO_SOURCES,
+  AUDIO_SOURCE_LABELS,
+  isDisplayAudioSupported,
+  usesDisplayAudio,
+} from './lib/audioSources';
 
 function isoNow() {
   return new Date().toISOString();
@@ -25,6 +31,8 @@ export default function TwinMindDashboard() {
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
+  const [audioSource, setAudioSource] = useState(AUDIO_SOURCES.mic);
+  const [displayAudioSupported, setDisplayAudioSupported] = useState(true);
 
   const transcriptEndRef = useRef(null);
   const settingsRef = useRef(settings);
@@ -34,6 +42,11 @@ export default function TwinMindDashboard() {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    // Checked after mount so the server render and first client render match.
+    setDisplayAudioSupported(isDisplayAudioSupported(navigator));
+  }, []);
 
   useEffect(() => {
     chatHistoryRef.current = chatHistory;
@@ -50,7 +63,7 @@ export default function TwinMindDashboard() {
   const fetchSuggestions = useCallback(async (textOverride) => {
     const text = (textOverride ?? transcriptTextRef.current).trim();
     if (!text) {
-      setErrorBanner('Nothing to suggest on yet—start the mic or wait for transcript.');
+      setErrorBanner('Nothing to suggest on yet—start recording or wait for transcript.');
       return;
     }
 
@@ -316,19 +329,38 @@ export default function TwinMindDashboard() {
         <div className="flex w-1/3 min-w-0 flex-col border-r border-slate-200 bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Transcript</h2>
-            <button
-              type="button"
-              onClick={isRecording ? stopRecording : startRecording}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${
-                isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
-              }`}
-            >
-              {isRecording ? 'Stop mic' : 'Start mic'}
-            </button>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Audio source"
+                value={audioSource}
+                disabled={isRecording}
+                onChange={(e) => setAudioSource(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 disabled:opacity-50"
+              >
+                {Object.values(AUDIO_SOURCES).map((source) => (
+                  <option
+                    key={source}
+                    value={source}
+                    disabled={usesDisplayAudio(source) && !displayAudioSupported}
+                  >
+                    {AUDIO_SOURCE_LABELS[source]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={isRecording ? stopRecording : () => startRecording(audioSource)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${
+                  isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+              >
+                {isRecording ? 'Stop' : 'Start'}
+              </button>
+            </div>
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm leading-relaxed">
             {transcriptChunks.length === 0 ? (
-              <p className="text-slate-400">Start the mic. New lines appear about every 30 seconds.</p>
+              <p className="text-slate-400">Pick an audio source and press Start. New lines appear about every 30 seconds.</p>
             ) : (
               transcriptChunks.map((c, i) => (
                 <div key={`${c.receivedAt}-${i}`} className="border-l-2 border-blue-200 pl-3">
