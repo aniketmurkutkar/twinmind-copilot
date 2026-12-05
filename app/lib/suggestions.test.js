@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSuggestions } from './suggestions';
+import { normalizeSuggestions, SUGGESTION_TYPES } from './suggestions';
 
 const item = (n, extra = {}) => ({
   type: 'question',
@@ -46,6 +46,28 @@ describe('normalizeSuggestions', () => {
     expect(result[0].type).toBe('talking_point');
     expect(result[1].type).toBe('talking_point');
     expect(result[2].type).toBe('question');
+  });
+
+  it('keeps every allowed suggestion type', () => {
+    for (const type of SUGGESTION_TYPES) {
+      const [first] = normalizeSuggestions({ suggestions: [item(1, { type })] });
+      expect(first.type).toBe(type);
+    }
+  });
+
+  it('defaults unknown type strings to talking_point', () => {
+    const raw = {
+      suggestions: [
+        item(1, { type: 'summary' }),
+        item(2, { type: '' }),
+        item(3, { type: 'Question' }),
+      ],
+    };
+    expect(normalizeSuggestions(raw).map((s) => s.type)).toEqual([
+      'talking_point',
+      'talking_point',
+      'talking_point',
+    ]);
   });
 
   it('drops entries without a string preview before padding', () => {
