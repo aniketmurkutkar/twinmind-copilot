@@ -1,9 +1,23 @@
+export const SUGGESTION_TYPES = [
+  'question',
+  'talking_point',
+  'answer',
+  'fact_check',
+  'clarify',
+];
+
+const DEFAULT_SUGGESTION_TYPE = 'talking_point';
+
+function normalizeType(type) {
+  return SUGGESTION_TYPES.includes(type) ? type : DEFAULT_SUGGESTION_TYPE;
+}
+
 export function normalizeSuggestions(raw) {
   const list = Array.isArray(raw?.suggestions) ? raw.suggestions : [];
   const cleaned = list
     .filter((s) => s && typeof s.preview === 'string')
     .map((s) => ({
-      type: typeof s.type === 'string' ? s.type : 'talking_point',
+      type: normalizeType(s.type),
       preview: s.preview.trim(),
       internal_context:
         typeof s.internal_context === 'string'
